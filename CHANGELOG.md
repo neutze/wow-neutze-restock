@@ -1,6 +1,8 @@
 # Changelog
 
 ## v0.1.0 — 2026-11-30
+- Buying is off until you switch it on, for hunters too (the ammo target stays quiver plus one stack).
+- For WoW Forever only: the TOC lists Interface 16001 (Classic Era's 11509 is gone).
 - With **Auctionator** installed, the shopping list becomes Auctionator's "Neutze's Pantry" shopping list: when the auction house opens (a switch), with the **Send to Auctionator** button, or `/np shop ah`. Only that one list is replaced.
 - Optional: spend at most N gold per vendor visit (0 = no limit, the default).
 - Switches for the "this vendor sells" chat line and the low-ammo warning.

@@ -8,5 +8,7 @@
 ## Group: NeutzePantry
 ## Dependencies: NeutzePantry
 ## X-Part-Of: Neutze's
+## X-Website: https://github.com/neutze/wow-neutze-restock
+## X-License: MIT
 
 NeutzeRestock.lua

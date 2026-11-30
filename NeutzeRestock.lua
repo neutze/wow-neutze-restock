@@ -3,6 +3,9 @@
 --  * Pet food (with Neutze's Pantry's Pet Food, hunters): N stacks for your pet's diet.
 --  * Shopping list: every Pantry macro below its "keep at least" number (/np shop), and a chat line when the open
 --    vendor sells one of them.
+--  * Auctionator (if installed): the shopping list becomes Auctionator's "Neutze's Pantry" list (button, /np shop ah,
+--    and by itself when the auction house opens; a setting).
+--  * Optional: spend at most N gold per vendor visit (0 = no limit, the default).
 -- Hold Shift when you open the vendor to skip. Every purchase is printed with the total spent.
 -- Per character; settings live in NeutzePantryCharDB.alerts.restock (the name from when this was part of Alerts).
 local BF = NeutzePantry
@@ -158,6 +161,8 @@ local function Restock()
     end
   end
   local queue, total = {}, 0
+  local cap = (DB().restock.maxSpend or 0) * 10000
+  local purse = cap > 0 and math.min(GetMoney(), cap) or GetMoney()
   for _, r in ipairs(active) do
     local p = pick[r]
     if p then
@@ -167,12 +172,13 @@ local function Restock()
         local slots = FreeSlots(r.ammo)
         need = math.min(need, slots * stack)
         local buys = math.ceil(need / p.batch)                    -- purchases of `batch` items each
-        local afford = p.price > 0 and math.floor((GetMoney() - total) / p.price) or buys
+        local afford = p.price > 0 and math.floor((purse - total) / p.price) or buys
         buys = math.min(buys, afford)
         if buys > 0 then
           total = total + buys * p.price
           queue[#queue + 1] = { p = p, buys = buys, count = buys * p.batch, stack = stack }
         elseif slots == 0 then P("bags full, no " .. r.label:lower() .. " bought.")
+        elseif cap > 0 and GetMoney() - total >= p.price then P("spending limit reached, no " .. ItemName(p.id) .. " bought.")
         else P("not enough money for " .. ItemName(p.id) .. ".") end
       end
     end
@@ -209,6 +215,7 @@ end
 BF.RestockNow = function() Restock() end
 
 local function ShopHint()
+  if DB().restock.hint == false then return end
   local ids = {}
   for _, s in ipairs(BF.shopping) do if s.id then ids[s.id] = s end end
   for i = 1, (GetMerchantNumItems() or 0) do
@@ -223,7 +230,7 @@ end
 local ammoWarnAt = 0
 local function CheckAmmo()
   local d = DB()
-  if not (d.restock.ammo and d.restock.ammo.on) or not AmmoKind() or InCombatLockdown() then return end
+  if not (d.restock.ammo and d.restock.ammo.on) or d.restock.ammoWarn == false or not AmmoKind() or InCombatLockdown() then return end
   local n = GetInventoryItemCount("player", 0) or 0
   if n > 0 and n < 200 and GetTime() - ammoWarnAt > 600 then
     ammoWarnAt = GetTime()
@@ -241,8 +248,47 @@ ev:SetScript("OnEvent", function(_, e, unit)
   elseif unit == "player" then CheckAmmo() end
 end)
 
+-- ---------- Auctionator (D2, 2026-11-29) ----------
+-- The shopping list as Auctionator's shopping list "Neutze's Pantry": exact names, with how many you still need.
+-- Only that one list is replaced; your own Auctionator lists are never touched.
+local AH_LIST = "Neutze's Pantry"
+local function AuctionatorAPI()
+  local A = Auctionator and Auctionator.API and Auctionator.API.v1
+  return A and A.CreateShoppingList and A or nil
+end
+BF.HasAuctionator = function() return AuctionatorAPI() ~= nil end
+local function ToAuctionator(quiet)
+  local A = AuctionatorAPI()
+  if not A then if not quiet then P("Auctionator is not installed.") end; return end
+  BF.Update()
+  local terms = {}
+  for _, s in ipairs(BF.shopping) do
+    local name = s.id and GetItemInfo(s.id)
+    if name then
+      local term
+      if A.ConvertToSearchString then
+        local ok, t = pcall(A.ConvertToSearchString, AH_LIST, { searchString = name, isExact = true, quantity = math.max(1, s.want - s.have) })
+        if ok then term = t end
+      end
+      terms[#terms + 1] = term or ('"' .. name .. '"')
+    end
+  end
+  if #terms == 0 then if not quiet then P("nothing to buy, so no Auctionator list.") end; return end
+  local ok, err = pcall(A.CreateShoppingList, AH_LIST, AH_LIST, terms)
+  if not quiet or not ok then
+    P(ok and string.format("Auctionator list \"%s\" updated (%d items).", AH_LIST, #terms) or ("Auctionator said: " .. tostring(err)))
+  end
+end
+BF.ShoppingToAuctionator = ToAuctionator
+local ahev = CreateFrame("Frame")
+pcall(ahev.RegisterEvent, ahev, "AUCTION_HOUSE_SHOW")
+ahev:SetScript("OnEvent", function()
+  if DB().restock.ahAuto ~= false and AuctionatorAPI() then C_Timer.After(0.5, function() ToAuctionator(true) end) end
+end)
+
 -- ---------- /np shop ----------
-BF.commands.shop = function()
+BF.commands.shop = function(arg)
+  if arg and tostring(arg):lower():find("^%s*ah") then ToAuctionator(false); return end
   BF.Update()
   local lines = BF.ShoppingLines()
   if not BF.HasPantry() then P("install Neutze's Pantry for a shopping list."); return end
@@ -295,7 +341,20 @@ SEC.custom = function(p, h)
   local s = Note(p, prev, -10, "Shopping list: keep at least this many of each Pantry macro (0 = not on the list):", "GameFontNormalSmall")
   local g, gh = BF.TargetGrid(p, s)
   height = height + 24 + gh
-  local sh = Note(p, g, -12, "Shopping list now (also /np shop):", "GameFontNormalSmall")
+  local R = DB().restock
+  local o1 = Check(p, g, 0, -10, "Say in chat when a vendor sells something on the list", function() return R.hint ~= false end, function(x) R.hint = x end)
+  local o2 = Check(p, o1, 0, 0, "Warn when ammunition is low (hunters)", function() return R.ammoWarn ~= false end, function(x) R.ammoWarn = x end)
+  local o3 = Check(p, o2, 0, 0, "Update Auctionator's \"Neutze's Pantry\" list when the auction house opens", function() return R.ahAuto ~= false end, function(x) R.ahAuto = x end)
+  local ahb = CreateFrame("Button", nil, p, "UIPanelButtonTemplate")
+  ahb:SetSize(150, 22); ahb:SetPoint("LEFT", o3, "RIGHT", 420, 0); ahb:SetText("Send to Auctionator")
+  ahb:SetScript("OnClick", function() ToAuctionator(false) end)
+  if not AuctionatorAPI() then ahb:Disable() end
+  local capTxt = Note(p, o3, -8, "Spend at most this much gold per vendor visit (0 = no limit):")
+  capTxt:SetWidth(360)
+  local capBox = NumBox(p, "LEFT", capTxt, 370, 0, function() return R.maxSpend or 0 end, function(n) R.maxSpend = n end)
+  capBox:SetMaxLetters(4); capBox:SetWidth(44)
+  height = height + 4 * 26 + 10
+  local sh = Note(p, capTxt, -14, "Shopping list now (also /np shop; /np shop ah sends it to Auctionator):", "GameFontNormalSmall")
   local lines = BF.ShoppingLines()
   local body = Note(p, sh, -4, #lines > 0 and table.concat(lines, "\n") or (BF.HasPantry() and "Nothing to buy." or "Install Neutze's Pantry for a shopping list."))
   local th = body.GetStringHeight and body:GetStringHeight()

@@ -1,5 +1,8 @@
 # Changelog
 
+## v0.2.0 — 2026-12-01
+- New: menus, buttons and chat messages in German on a German client; every other language shows English. The texts sit in `Locales.lua`, so another language is one more block there.
+
 ## v0.1.1 — 2026-12-01
 - Fixed: hunters with ammunition and pet food both on: ammunition that goes into the quiver no longer counts against the normal bag slots, so pet food is still bought when the bags have room.
 - Fixed: with drinks, food and ammunition all on, each no longer counts the same free bag slots; it buys only what fits.

@@ -12,6 +12,8 @@ local BF = NeutzePantry
 if not BF or not BF.Needs or not BF.Needs("Neutze's Restock", 2) or BF.Replaces("Neutze's Restock", "NeutzePantry_Alerts") then return end
 local GetItemInfo = BF.API.GetItemInfo
 local P, ItemName = BF.Printer("Neutze's Restock"), BF.ItemName
+local _, ns = ...
+local L = ns.L
 -- Hunters: the ammo target is what your quiver or ammo pouch holds plus one stack, so you
 -- always carry a bit more than fits. Typing a number in the Ammunition box sets a fixed count instead. Buying itself
 -- stays off until you switch it on: no add-on spends gold unasked.
@@ -87,7 +89,7 @@ local function Carried(kind, minValue, ammoSub)
 end
 
 -- The built-in buyers; Pet Food adds its own to BF.restockProviders.
-local LABEL = { drink = "Drinks", food = "Food (plain)", ammo = "Ammunition" }
+local LABEL = { drink = L["Drinks"], food = L["Food (plain)"], ammo = L["Ammunition"] }
 local BUILTIN = {}
 for _, kind in ipairs({ "drink", "food", "ammo" }) do
   BUILTIN[#BUILTIN + 1] = {
@@ -189,9 +191,9 @@ local function Restock()
           end
           usedNormal = usedNormal + fill
           queue[#queue + 1] = { p = p, buys = buys, count = buys * p.batch, stack = stack }
-        elseif slots == 0 then P("bags full, no " .. r.label:lower() .. " bought.")
-        elseif cap > 0 and GetMoney() - total >= p.price then P("spending limit reached, no " .. ItemName(p.id) .. " bought.")
-        else P("not enough money for " .. ItemName(p.id) .. ".") end
+        elseif slots == 0 then P(L["bags full, no %s bought."]:format(r.label))
+        elseif cap > 0 and GetMoney() - total >= p.price then P(L["spending limit reached, no %s bought."]:format(ItemName(p.id)))
+        else P(L["not enough money for %s."]:format(ItemName(p.id))) end
       end
     end
   end
@@ -206,7 +208,7 @@ local function Restock()
       else n = math.min(left, q.stack); left = left - n end
       steps[#steps + 1] = { i = q.p.i, n = n }
     end
-    P(string.format("buying %d x %s.", q.count, ItemName(q.p.id)))
+    P(string.format(L["buying %d x %s."], q.count, ItemName(q.p.id)))
   end
   local k = 0
   local before = GetMoney()
@@ -218,7 +220,7 @@ local function Restock()
       -- what really left your purse, a moment later so the last purchase has arrived
       C_Timer.After(0.5, function()
         local spent = before - GetMoney()
-        if spent > 0 then P("spent " .. BF.Money(spent) .. ".") end
+        if spent > 0 then P(L["spent %s."]:format(BF.Money(spent))) end
       end)
       return
     end
@@ -239,7 +241,7 @@ local function ShopHint()
     local link = GetMerchantItemLink(i)
     local id = link and tonumber(link:match("item:(%d+)"))
     local s = id and ids[id]
-    if s then P(string.format("this vendor sells %s (you have %d of %d).", ItemName(id), s.have, s.want)) end
+    if s then P(string.format(L["this vendor sells %s (you have %d of %d)."], ItemName(id), s.have, s.want)) end
   end
 end
 
@@ -251,7 +253,7 @@ local function CheckAmmo()
   local n = GetInventoryItemCount("player", 0) or 0
   if n > 0 and n < 200 and GetTime() - ammoWarnAt > 600 then
     ammoWarnAt = GetTime()
-    P("|cffffd100ammunition low|r (" .. n .. " left).")
+    P(L["%s (%d left)."]:format("|cffffd100" .. L["ammunition low"] .. "|r", n))
   end
 end
 
@@ -276,7 +278,7 @@ end
 BF.HasAuctionator = function() return AuctionatorAPI() ~= nil end
 local function ToAuctionator(quiet)
   local A = AuctionatorAPI()
-  if not A then if not quiet then P("Auctionator is not installed.") end; return end
+  if not A then if not quiet then P(L["Auctionator is not installed."]) end; return end
   BF.Update()
   local terms = {}
   for _, s in ipairs(BF.shopping) do
@@ -290,10 +292,10 @@ local function ToAuctionator(quiet)
       terms[#terms + 1] = term or ('"' .. name .. '"')
     end
   end
-  if #terms == 0 then if not quiet then P("nothing to buy, so no Auctionator list.") end; return end
+  if #terms == 0 then if not quiet then P(L["nothing to buy, so no Auctionator list."]) end; return end
   local ok, err = pcall(A.CreateShoppingList, AH_LIST, AH_LIST, terms)
   if not quiet or not ok then
-    P(ok and string.format("Auctionator list \"%s\" updated (%d items).", AH_LIST, #terms) or ("Auctionator said: " .. tostring(err)))
+    P(ok and string.format(L["Auctionator list \"%s\" updated (%d items)."], AH_LIST, #terms) or L["Auctionator said: %s"]:format(tostring(err)))
   end
 end
 BF.ShoppingToAuctionator = ToAuctionator
@@ -308,9 +310,9 @@ BF.commands.shop = function(arg)
   if arg and tostring(arg):lower():find("^%s*ah") then ToAuctionator(false); return end
   BF.Update()
   local lines = BF.ShoppingLines()
-  if not BF.HasPantry() then P("install Neutze's Pantry for a shopping list."); return end
-  if #lines == 0 then P("nothing to buy, everything is above its target."); return end
-  P("shopping list:")
+  if not BF.HasPantry() then P(L["install Neutze's Pantry for a shopping list."]); return end
+  if #lines == 0 then P(L["nothing to buy, everything is above its target."]); return end
+  P(L["shopping list:"])
   for _, l in ipairs(lines) do print("  " .. l) end
 end
 
@@ -344,10 +346,10 @@ local function Note(parent, anchor, y, text, font)
   return fs
 end
 
-local SEC = { display = 92, order = 96, page = "Restock", title = "Restock: vendor buying and shopping list" }
+local SEC = { display = 92, order = 96, page = L["Restock"], title = L["Restock: vendor buying and shopping list"] }
 SEC.custom = function(p, h)
   local height = 0
-  local v = Note(p, h, -6, "At a vendor, keep this many stacks of the best one you can use (hold Shift when you open the vendor to skip):", "GameFontNormalSmall")
+  local v = Note(p, h, -6, L["At a vendor, keep this many stacks of the best one you can use (hold Shift when you open the vendor to skip):"], "GameFontNormalSmall")
   local list, prev = Providers(), v
   for i, r in ipairs(list) do
     local cb = Check(p, prev, ((i - 1) % 3) * 180, (i % 3 == 1) and -4 or 24, r.label, r.on, function(x) r.set(x, nil) end)
@@ -355,25 +357,25 @@ SEC.custom = function(p, h)
     if i % 3 == 1 then prev = cb end
   end
   height = height + 24 + math.ceil(#list / 3) * 26
-  local s = Note(p, prev, -10, "Shopping list: keep at least this many of each Pantry macro (0 = not on the list):", "GameFontNormalSmall")
+  local s = Note(p, prev, -10, L["Shopping list: keep at least this many of each Pantry macro (0 = not on the list):"], "GameFontNormalSmall")
   local g, gh = BF.TargetGrid(p, s)
   height = height + 24 + gh
   local R = DB().restock
-  local o1 = Check(p, g, 0, -10, "Say in chat when a vendor sells something on the list", function() return R.hint ~= false end, function(x) R.hint = x end)
-  local o2 = Check(p, o1, 0, 0, "Warn when ammunition is low (hunters)", function() return R.ammoWarn ~= false end, function(x) R.ammoWarn = x end)
-  local o3 = Check(p, o2, 0, 0, "Update Auctionator's \"Neutze's Pantry\" list when the auction house opens", function() return R.ahAuto ~= false end, function(x) R.ahAuto = x end)
+  local o1 = Check(p, g, 0, -10, L["Say in chat when a vendor sells something on the list"], function() return R.hint ~= false end, function(x) R.hint = x end)
+  local o2 = Check(p, o1, 0, 0, L["Warn when ammunition is low (hunters)"], function() return R.ammoWarn ~= false end, function(x) R.ammoWarn = x end)
+  local o3 = Check(p, o2, 0, 0, L["Update Auctionator's \"Neutze's Pantry\" list when the auction house opens"], function() return R.ahAuto ~= false end, function(x) R.ahAuto = x end)
   local ahb = CreateFrame("Button", nil, p, "UIPanelButtonTemplate")
-  ahb:SetSize(150, 22); ahb:SetPoint("LEFT", o3, "RIGHT", 420, 0); ahb:SetText("Send to Auctionator")
+  ahb:SetSize(150, 22); ahb:SetPoint("LEFT", o3, "RIGHT", 420, 0); ahb:SetText(L["Send to Auctionator"])
   ahb:SetScript("OnClick", function() ToAuctionator(false) end)
   if not AuctionatorAPI() then ahb:Disable() end
-  local capTxt = Note(p, o3, -8, "Spend at most this much gold per vendor visit (0 = no limit):")
+  local capTxt = Note(p, o3, -8, L["Spend at most this much gold per vendor visit (0 = no limit):"])
   capTxt:SetWidth(360)
   local capBox = NumBox(p, "LEFT", capTxt, 370, 0, function() return R.maxSpend or 0 end, function(n) R.maxSpend = n end)
   capBox:SetMaxLetters(4); capBox:SetWidth(44)
   height = height + 4 * 26 + 10
-  local sh = Note(p, capTxt, -14, "Shopping list now (also /np shop; /np shop ah sends it to Auctionator):", "GameFontNormalSmall")
+  local sh = Note(p, capTxt, -14, L["Shopping list now (also /np shop; /np shop ah sends it to Auctionator):"], "GameFontNormalSmall")
   local lines = BF.ShoppingLines()
-  local body = Note(p, sh, -4, #lines > 0 and table.concat(lines, "\n") or (BF.HasPantry() and "Nothing to buy." or "Install Neutze's Pantry for a shopping list."))
+  local body = Note(p, sh, -4, #lines > 0 and table.concat(lines, "\n") or (BF.HasPantry() and L["Nothing to buy."] or L["Install Neutze's Pantry for a shopping list."]))
   local th = body.GetStringHeight and body:GetStringHeight()
   height = height + 30 + ((type(th) == "number" and th > 0) and th or math.max(1, #lines) * 13)
   SEC.height = height

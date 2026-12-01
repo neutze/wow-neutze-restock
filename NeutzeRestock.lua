@@ -162,6 +162,7 @@ local function Restock()
     end
   end
   local queue, total = {}, 0
+  local used = 0                                     -- bag slots the purchases queued so far will fill
   local cap = (DB().restock.maxSpend or 0) * 10000
   local purse = cap > 0 and math.min(GetMoney(), cap) or GetMoney()
   for _, r in ipairs(active) do
@@ -170,13 +171,14 @@ local function Restock()
       local stack = select(8, GetItemInfo(p.id)) or (r.ammo and 200 or 20)
       local need = r.stacks() * stack - r.carried(p)
       if need > 0 then
-        local slots = FreeSlots(r.ammo)
+        local slots = math.max(0, FreeSlots(r.ammo) - used)       -- less what the earlier purchases will fill
         need = math.min(need, slots * stack)
         local buys = math.ceil(need / p.batch)                    -- purchases of `batch` items each
         local afford = p.price > 0 and math.floor((purse - total) / p.price) or buys
         buys = math.min(buys, afford)
         if buys > 0 then
           total = total + buys * p.price
+          used = used + math.ceil(buys * p.batch / stack)
           queue[#queue + 1] = { p = p, buys = buys, count = buys * p.batch, stack = stack }
         elseif slots == 0 then P("bags full, no " .. r.label:lower() .. " bought.")
         elseif cap > 0 and GetMoney() - total >= p.price then P("spending limit reached, no " .. ItemName(p.id) .. " bought.")
@@ -198,12 +200,17 @@ local function Restock()
     P(string.format("buying %d x %s.", q.count, ItemName(q.p.id)))
   end
   local k = 0
+  local before = GetMoney()
   local function step()
     k = k + 1
     local s = steps[k]
     if not s or not MerchantFrame or not MerchantFrame:IsShown() then
       buying = false
-      if total > 0 then P("spent " .. BF.Money(total) .. ".") end
+      -- what really left your purse, a moment later so the last purchase has arrived
+      C_Timer.After(0.5, function()
+        local spent = before - GetMoney()
+        if spent > 0 then P("spent " .. BF.Money(spent) .. ".") end
+      end)
       return
     end
     BuyMerchantItem(s.i, s.n)

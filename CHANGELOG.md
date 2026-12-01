@@ -1,6 +1,8 @@
 # Changelog
 
 ## v0.1.1 — 2026-12-01
+- Fixed: with drinks, food and ammunition all on, each no longer counts the same free bag slots; it buys only what fits.
+- Fixed: "spent ..." is what really left your purse, not what was planned.
 - Fixed: code comments cleaned up; nothing changes in the game.
 
 ## v0.1.0 — 2026-11-30

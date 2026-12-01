@@ -162,7 +162,10 @@ local function Restock()
     end
   end
   local queue, total = {}, 0
-  local used = 0                                     -- bag slots the purchases queued so far will fill
+  -- Bag slots the purchases queued so far will fill. Quivers and ammo pouches only take ammunition, so they
+  -- are counted apart: ammunition fills them first and only the rest lands in the normal bags.
+  local usedNormal, usedAmmo = 0, 0
+  local quiverFree = FreeSlots(true) - FreeSlots(false)
   local cap = (DB().restock.maxSpend or 0) * 10000
   local purse = cap > 0 and math.min(GetMoney(), cap) or GetMoney()
   for _, r in ipairs(active) do
@@ -171,14 +174,20 @@ local function Restock()
       local stack = select(8, GetItemInfo(p.id)) or (r.ammo and 200 or 20)
       local need = r.stacks() * stack - r.carried(p)
       if need > 0 then
-        local slots = math.max(0, FreeSlots(r.ammo) - used)       -- less what the earlier purchases will fill
+        local slots = r.ammo and (FreeSlots(true) - usedNormal - usedAmmo) or (FreeSlots(false) - usedNormal)
+        slots = math.max(0, slots)
         need = math.min(need, slots * stack)
         local buys = math.ceil(need / p.batch)                    -- purchases of `batch` items each
         local afford = p.price > 0 and math.floor((purse - total) / p.price) or buys
         buys = math.min(buys, afford)
         if buys > 0 then
           total = total + buys * p.price
-          used = used + math.ceil(buys * p.batch / stack)
+          local fill = math.ceil(buys * p.batch / stack)
+          if r.ammo then
+            local inQuiver = math.min(fill, math.max(0, quiverFree - usedAmmo))
+            usedAmmo, fill = usedAmmo + inQuiver, fill - inQuiver
+          end
+          usedNormal = usedNormal + fill
           queue[#queue + 1] = { p = p, buys = buys, count = buys * p.batch, stack = stack }
         elseif slots == 0 then P("bags full, no " .. r.label:lower() .. " bought.")
         elseif cap > 0 and GetMoney() - total >= p.price then P("spending limit reached, no " .. ItemName(p.id) .. " bought.")

@@ -1,6 +1,7 @@
 # Changelog
 
 ## v0.1.1 — 2026-12-01
+- Fixed: hunters with ammunition and pet food both on: ammunition that goes into the quiver no longer counts against the normal bag slots, so pet food is still bought when the bags have room.
 - Fixed: with drinks, food and ammunition all on, each no longer counts the same free bag slots; it buys only what fits.
 - Fixed: "spent ..." is what really left your purse, not what was planned.
 - Fixed: code comments cleaned up; nothing changes in the game.

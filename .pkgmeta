@@ -1,0 +1,12 @@
+# Neutze's Restock: built by .github/workflows/release.yml (BigWigsMods packager).
+package-as: NeutzeRestock
+
+ignore:
+  - README.md
+  - .github
+  - art
+  - screenshots
+
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
